@@ -1,0 +1,76 @@
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = AudioProcessingObject
+ClassGuid   = {5989fce8-9cd0-467d-8a6a-5419e31529d4}
+Provider    = %ProviderName%
+DriverVer   = 12/01/2025,1.0.0.1
+CatalogFile = PaeanApo.cat
+PnpLockDown = 1
+
+[Manufacturer]
+%MfgName% = ApoComponents,NTamd64.10.0...22621
+
+[ApoComponents.NTamd64.10.0...22621]
+%Apo.ComponentDesc% = ApoComponent_Install,SWC\VEN_PAEAN&CID_G435
+
+[ApoComponent_Install]
+CopyFiles = Apo_CopyFiles
+AddReg    = Apo_AddReg
+
+[Apo_CopyFiles]
+PaeanApo.dll
+
+[Apo_AddReg]
+
+HKR,Classes\CLSID\%PAEAN_FX_STREAM_CLSID%,,,%SFX_FriendlyName%
+HKR,Classes\CLSID\%PAEAN_FX_STREAM_CLSID%\InProcServer32,,0x00020000,%13%\PaeanApo.dll
+HKR,Classes\CLSID\%PAEAN_FX_STREAM_CLSID%\InProcServer32,ThreadingModel,,"Both"
+
+HKR,AudioEngine\AudioProcessingObjects\%PAEAN_FX_STREAM_CLSID%, "FriendlyName", ,%SFX_FriendlyName%
+HKR,AudioEngine\AudioProcessingObjects\%PAEAN_FX_STREAM_CLSID%, "Copyright", ,%Copyright%
+HKR,AudioEngine\AudioProcessingObjects\%PAEAN_FX_STREAM_CLSID%, "MajorVersion", 0x00010001, 1
+HKR,AudioEngine\AudioProcessingObjects\%PAEAN_FX_STREAM_CLSID%, "MinorVersion", 0x00010001, 0
+HKR,AudioEngine\AudioProcessingObjects\%PAEAN_FX_STREAM_CLSID%, "Flags", 0x00010001, %APO_FLAG_DEFAULT%
+HKR,AudioEngine\AudioProcessingObjects\%PAEAN_FX_STREAM_CLSID%, "MinInputConnections", 0x00010001, 1
+HKR,AudioEngine\AudioProcessingObjects\%PAEAN_FX_STREAM_CLSID%, "MaxInputConnections", 0x00010001, 1
+HKR,AudioEngine\AudioProcessingObjects\%PAEAN_FX_STREAM_CLSID%, "MinOutputConnections", 0x00010001, 1
+HKR,AudioEngine\AudioProcessingObjects\%PAEAN_FX_STREAM_CLSID%, "MaxOutputConnections", 0x00010001, 1
+HKR,AudioEngine\AudioProcessingObjects\%PAEAN_FX_STREAM_CLSID%, "MaxInstances", 0x00010001, 0xffffffff
+HKR,AudioEngine\AudioProcessingObjects\%PAEAN_FX_STREAM_CLSID%, "NumAPOInterfaces", 0x00010001, 1
+HKR,AudioEngine\AudioProcessingObjects\%PAEAN_FX_STREAM_CLSID%, "APOInterface0", ,"{FD7F2B29-24D0-4B5C-B177-592C39F9CA10}"
+
+[ApoComponent_Install.HW]
+AddReg = FriendlyName_AddReg
+
+[FriendlyName_AddReg]
+HKR,,FriendlyName,,%Apo.ComponentDesc%
+
+[ApoComponent_Install.Services]
+AddService=,2    ; no function driver, install a null driver.
+
+[SourceDisksNames]
+1 = Disk
+
+[SourceDisksFiles]
+PaeanApo.dll  = 1
+
+[DestinationDirs]
+Apo_CopyFiles = 13 ; 13=Package's DriverStore directory
+
+[SignatureAttributes]
+PaeanApo.dll  = SignatureAttributes.PETrust
+
+[SignatureAttributes.PETrust]
+PETrust = true
+
+[Strings]
+MfgName           = "PAEAN Capture Mixer"
+ProviderName      = "PAEAN Capture Mixer"
+Apo.ComponentDesc = "PAEAN Capture Mixer"
+
+PAEAN_FX_STREAM_CLSID   = "{DBB0AE52-6C1F-45B9-83BD-F1EF9102ECAB}"
+
+APO_FLAG_DEFAULT  = 0x0000000f
+
+SFX_FriendlyName  = "PAEAN Capture Mixer"
+Copyright         = "PAEAN"

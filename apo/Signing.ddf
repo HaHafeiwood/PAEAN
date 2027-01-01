@@ -1,0 +1,18 @@
+.OPTION EXPLICIT
+.Set CabinetNameTemplate=PAEAN-x64-Unsigned.cab
+.Set DiskDirectoryTemplate=.
+.Set Cabinet=on
+.Set Compress=on
+.Set CompressionType=MSZIP
+.Set MaxDiskSize=0
+.Set DestinationDir=APO
+APO-Component\PaeanApo.inf
+APO-Component\PaeanApo.dll
+APO-Component\paeanapo.cat
+Native\PaeanApo.pdb
+.Set DestinationDir=G435
+G435-Extension\G435.inf
+G435-Extension\g435.cat
+.Set DestinationDir=Realtek
+Realtek-Extension\Realtek.inf
+Realtek-Extension\realtek.cat

@@ -1,0 +1,33 @@
+bin/
+obj/
+.vs/
+*.user
+
+# Local configuration and credentials
+.env
+.env.*
+*.pfx
+*.p12
+*.pem
+*.key
+*.cer
+*.crt
+*.snk
+*.pvk
+
+# Recordings, sound clips and local diagnostics
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.aif
+*.aiff
+*.flac
+*.webm
+*.wma
+*.aac
+*.etl
+*.dmp
+*.log
+sound.v1
+RestartCheck/

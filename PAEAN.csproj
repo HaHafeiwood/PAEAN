@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAuditMode>all</NuGetAuditMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="NAudio.Vorbis" Version="1.5.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(VerifiedBundle)' != ''">
+    <EmbeddedResource Include="$(VerifiedBundle)\*" LogicalName="Driver.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <Content Include="bin\APO\PaeanApo.dll" Link="PaeanApo.dll" CopyToPublishDirectory="Always" />
+    <Content Include="apo\LICENSE-Microsoft.txt" Link="LICENSE-Microsoft.txt" CopyToPublishDirectory="Always" />
+  </ItemGroup>
+</Project>

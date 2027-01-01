@@ -1,0 +1,62 @@
+<Window x:Class="Paean.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="PAEAN · 麥克風混音" Width="660" Height="740" MinWidth="580" MinHeight="530" Background="#F2F5F9" Foreground="#172B41" FontFamily="Microsoft JhengHei UI" FontSize="14" WindowStartupLocation="CenterScreen">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="#E1ECF8"/><Setter Property="Foreground" Value="#153D66"/><Setter Property="Padding" Value="15,9"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="7" x:Name="Box"><ContentPresenter HorizontalAlignment="Center"/></Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="Opacity" Value=".8"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Box" Property="Opacity" Value=".45"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="ComboBox"><Setter Property="Padding" Value="8"/><Setter Property="Margin" Value="0,8,0,8"/></Style>
+  <Style TargetType="Slider"><Setter Property="Maximum" Value="100"/><Setter Property="Margin" Value="0,0,12,0"/></Style>
+  <Style TargetType="GroupBox"><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="10"/></Style>
+ </Window.Resources>
+ <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+ <StackPanel Margin="26,20">
+  <DockPanel Margin="0,0,0,16"><TextBlock Text="PAEAN   /   混音測試" FontSize="23" FontWeight="Bold"/><TextBlock Name="State" Text="●  已停止" VerticalAlignment="Center" HorizontalAlignment="Right"/></DockPanel>
+  <Border Background="White" CornerRadius="12" Padding="20,16">
+   <StackPanel>
+    <DockPanel><TextBlock Text="麥克風" FontSize="16" FontWeight="Bold"/><TextBlock HorizontalAlignment="Right" Text="{Binding ElementName=Voice,Path=Value,StringFormat={}{0:0}%}"/></DockPanel>
+    <DockPanel>
+     <Button DockPanel.Dock="Right" IsEnabled="{Binding IsEnabled,ElementName=Mic}" Content="重新偵測" Click="ScanDevices" Margin="8,7,0,7"/>
+     <ComboBox Name="Mic" DisplayMemberPath="FriendlyName"/>
+    </DockPanel>
+    <Slider Name="Voice" Value="85"/>
+    <Separator Margin="0,10"/>
+    <DockPanel><TextBlock Text="音效" FontSize="16" FontWeight="Bold"/><TextBlock HorizontalAlignment="Right" Text="{Binding ElementName=Gain,Path=Value,StringFormat={}{0:0}%}"/></DockPanel>
+    <DockPanel Margin="0,8">
+     <Button DockPanel.Dock="Right" Content="選擇音檔" Click="Choose"/>
+     <Button DockPanel.Dock="Right" Name="PlayButton" Content="播放" Click="Play" Margin="8,0" IsEnabled="False"/>
+     <TextBlock Name="ClipName" Text="內建測試音 · 三聲短音" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+    </DockPanel>
+    <Slider Name="Gain" Value="50"/>
+    <CheckBox Name="Compat" Margin="0,5,0,4" Content="語音相容模式 · 穩定音效音量" ToolTip="減少音效的強弱落差，保留麥克風原音。Discord 降噪仍可能過濾部分聲音。"/>
+    <TextBlock Name="LevelNote" Foreground="#455C73" TextWrapping="Wrap" Margin="0,2,0,0"/>
+    <Separator Margin="0,10"/>
+    <DockPanel>
+     <Button Name="Setup" Content="安裝相容效果並測試收音" ToolTip="安裝目前相容裝置的效果，測試所選麥克風約 4 秒，不保存錄音。" DockPanel.Dock="Right" Click="SetupEffect" Visibility="Collapsed"/>
+     <Button Name="CheckInput" Content="測試收音" DockPanel.Dock="Right" Click="CheckEndpoint" Margin="0,0,6,0"/>
+     <TextBlock VerticalAlignment="Center" Text="音效傳送" FontSize="16" FontWeight="Bold"/>
+    </DockPanel>
+    <CheckBox Name="Wav" Margin="0,10,0,0" Content="只在本機錄音 WAV（不傳送至 Windows）"/>
+    <ProgressBar Name="Meter" Height="6" Maximum="1" Foreground="#00846C" Background="#E5EDF4" BorderThickness="0"/>
+    <TextBlock Name="Hint" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="#455C73"/>
+   </StackPanel>
+  </Border>
+  <DockPanel Margin="0,16,0,10">
+   <Button DockPanel.Dock="Right" Content="開啟 Windows 錄音機" Click="Recorder" Margin="12,0,0,0"/>
+   <Button Name="Toggle" Content="開始混音" Click="Switch" Background="#1761BC" Foreground="White" FontWeight="Bold" Padding="16,12"/>
+  </DockPanel>
+  <DockPanel Margin="0,0,0,10"><Button Content="錄音裝置設定" Click="Settings" DockPanel.Dock="Right"/><Button Name="Listen" Content="回放上次錄音" IsEnabled="False" Click="Replay" HorizontalAlignment="Left"/></DockPanel><TextBlock Name="Status" TextWrapping="Wrap" LineHeight="22" Text="請先接上耳機並降低音量，以免麥克風收到喇叭聲造成回授。"/>
+ </StackPanel>
+ </ScrollViewer>
+</Window>
+
+
+
+
+
