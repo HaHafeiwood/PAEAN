@@ -79,21 +79,37 @@ public partial class MainWindow
         {
             window.ShowInTaskbar = false;
             window.Opacity = 0;
-            window.ContentRendered += (_, _) =>
+            window.ContentRendered += async (_, _) =>
             {
                 bool expectDirect=window.Mic.SelectedItem is MMDevice mic && HasEffect(mic);
                 Environment.ExitCode = window.Mic.SelectedItem != null && window.clockDevice != null
                     && window.bus == null && window.stream==null && window.Hint.Text.Length > 0
                     && window.Direct==expectDirect && (!expectDirect || window.Toggle.IsEnabled) ? 0 : 2;
+                if (Environment.ExitCode == 0)
+                {
+                    var dialog = new CooldownDialog(window.cooldown) { Owner = window, Opacity = 0, ShowInTaskbar = false };
+                    dialog.ContentRendered += (_, _) =>
+                    {
+                        if (!dialog.CurrentDuration.Text.EndsWith("08:00") || dialog.KeyInput.Text.Length != 0) Environment.ExitCode = 35;
+                        dialog.KeyInput.Text = "PAEAN.time=120";
+                        if (dialog.ApplyButton.IsEnabled) Environment.ExitCode = 36;
+                        dialog.KeyInput.Text = "8|)(-|~~//&)%&&*(+7%6|9)/";
+                        if (!dialog.ApplyButton.IsEnabled || !dialog.Notice.Text.Contains("02:00")) Environment.ExitCode = 37;
+                        dialog.Close();
+                    };
+                    dialog.ShowDialog();
+                }
                 if(args.Contains("--switch-test") && Environment.ExitCode==0)
-                    Environment.ExitCode=window.CheckSwitching();
+                    Environment.ExitCode=await window.CheckSwitching();
                 window.Close();
             };
         }
     }
 
+    DateTimeOffset testTime = DateTimeOffset.UnixEpoch;
+
     // Exercise the live selector without capturing audio or sending a clip.
-    int CheckSwitching()
+    async Task<int> CheckSwitching()
     {
         var all=Mic.Items.Cast<MMDevice>().ToArray();
         var bound=all.Where(HasEffect).ToArray();
@@ -106,6 +122,14 @@ public partial class MainWindow
         foreach(var mic in bound.Append(bound[0])){
             Mic.SelectedItem=mic;
             if(stream!=null)Stop();
+            if (cooldown.Remaining > 0)
+            {
+                if (Toggle.IsEnabled || cooldown.Remaining != 480) return 25;
+                Switch(this,new RoutedEventArgs());
+                if (stream != null) return 26;
+                testTime += TimeSpan.FromMinutes(8);
+                RefreshPlayback();
+            }
             if(!Toggle.IsEnabled || Toggle.Content?.ToString()!="播放音效")return 21;
             Switch(this,new RoutedEventArgs());
             if(stream?.Playing!=true || !Mic.IsEnabled || CheckInput.IsEnabled || Compat.IsEnabled || prepared==null)return 20;
@@ -117,8 +141,26 @@ public partial class MainWindow
             Mic.SelectedItem=other;
             if(stream!=null || Toggle.IsEnabled || !CheckInput.IsEnabled || !Compat.IsEnabled)return 22;
             Mic.SelectedItem=bound[0];
+            if (Toggle.IsEnabled) return 27;
+            testTime += TimeSpan.FromMinutes(8);
+            RefreshPlayback();
             if(stream!=null || !Toggle.IsEnabled)return 23;
         }
+        if (stream == null) Switch(this, new RoutedEventArgs());
+        if (stream == null) return 28;
+        Switch(this, new RoutedEventArgs());
+        if (Toggle.IsEnabled || Toggle.Content?.ToString() != "換彈中 08:00") return 29;
+        Wav.IsChecked = true;
+        if (!Toggle.IsEnabled || PlayButton.Content?.ToString() != "換彈中 08:00") return 30;
+        Wav.IsChecked = false;
+        if (Toggle.IsEnabled) return 31;
+        testTime += TimeSpan.FromMinutes(8);
+        await Task.Delay(600);
+        if (!Toggle.IsEnabled) return 32;
+        Switch(this, new RoutedEventArgs());
+        if (stream == null) return 33;
+        await Task.Delay(1800);
+        if (stream != null || Toggle.IsEnabled || cooldown.Remaining != 480) return 34;
         Console.WriteLine($"Switch test: {bound.Length} enabled, {all.Length-bound.Length} unavailable");
         return 0;
     }

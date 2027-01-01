@@ -21,13 +21,38 @@ public partial class MainWindow : Window
         }
         if (RunDiagnostics(args)) return;
         var app = new Application();
-        var window = new MainWindow();
+        bool diagnostic = args.Contains("--smoke-test") || args.Contains("--switch-test")
+            || (args.Length == 2 && args[0] == "--probe-play" && Guid.TryParse(args[1], out _));
+        var window = new MainWindow(diagnostic);
         if (args.Length > 0) ConfigureWindowTest(window, args);
         app.Run(window);
     }
 
     readonly MMDeviceEnumerator devices = new();
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(60) };
+    readonly DispatcherTimer countdown = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    readonly PlaybackCooldown cooldown;
+    bool bound;
+    int displayedSeconds = -1;
+
+    void RefreshPlayback()
+    {
+        int seconds = displayedSeconds = cooldown.Remaining;
+        CooldownButton.IsEnabled = !cooldown.Playing;
+        countdown.IsEnabled = seconds > 0 && !closing;
+        string label = $"換彈中 {seconds / 60:00}:{seconds % 60:00}";
+        if (Direct)
+        {
+            Toggle.IsEnabled = stream != null || (bound && !loading && seconds == 0);
+            Toggle.Content = stream != null ? "停止音效" : seconds > 0 ? label : "播放音效";
+            State.Text = stream != null ? "●  音效播放中"
+                : bound ? "●  麥克風就緒" : "●  未啟用";
+        }
+        PlayButton.IsEnabled = bus != null && !loading && seconds == 0;
+        PlayButton.Content = cooldown.Playing ? "停止音效" : seconds > 0 ? label : "播放";
+    }
+
+    bool closing;
     readonly SoundCache cache = new();
     AudioBus? bus;
     G435Sender? stream;
@@ -70,9 +95,15 @@ public partial class MainWindow : Window
         } catch (UnauthorizedAccessException) {return false;}
     }
     MMDevice? clockDevice;
-    public MainWindow()
+    internal MainWindow(bool diagnostic)
     {
+        cooldown = diagnostic ? new PlaybackCooldown(null, () => testTime)
+            : new PlaybackCooldown(Path.Combine(Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData), "PAEAN", "cooldown.txt"));
         InitializeComponent();
+        countdown.Tick += (_, _) => {
+            if (cooldown.Remaining != displayedSeconds) RefreshPlayback();
+        };
         Compat.Checked+=(_,_)=>ModeHint();
         Compat.Unchecked+=(_,_)=>ModeHint();
         ModeHint();
@@ -82,15 +113,13 @@ public partial class MainWindow : Window
             void UpdateHint()
             {
                 var selected=Mic.SelectedItem as MMDevice;
-                bool bound=selected!=null && HasEffect(selected);
+                bound=selected!=null && HasEffect(selected);
+                RefreshPlayback();
                 PlayButton.Visibility=Direct?Visibility.Collapsed:Visibility.Visible;
                 Setup.Visibility=selected!=null && !bound && Deployment.Supports(selected) ? Visibility.Visible : Visibility.Collapsed;
                 if(Direct)
                 {
-                    Toggle.Content="播放音效";
-                    Toggle.IsEnabled=bound && !loading;
-                    State.Text=bound?"●  已就緒":"●  未啟用";
-                    Hint.Text=bound ? "在錄音或通話軟體選擇相同麥克風，隨時按「播放音效」即可。"
+                    Hint.Text=bound ? "請在錄音或通話軟體選擇相同麥克風。"
                         : Setup.Visibility==Visibility.Visible ? "按「安裝效果」由 Windows 套用內附的套件。"
                         : "這支麥克風目前沒有可用的 PAEAN 效果。勾選本機錄音即可單獨測試。";
                     return;
@@ -98,7 +127,7 @@ public partial class MainWindow : Window
                 State.Text="●  已停止";
                 Toggle.IsEnabled = Mic.SelectedItem != null && clockDevice != null;
                 Toggle.Content = "開始錄製混音";
-                Hint.Text = "只在本機錄音，不傳送到 Windows 錄音機。";
+                Hint.Text = "混音只會儲存為本機 WAV 檔。";
             }
             Mic.SelectionChanged += (_, _) => {
                 if(stream==null){UpdateHint();return;}
@@ -120,7 +149,7 @@ public partial class MainWindow : Window
             if(Mic.Items.Cast<MMDevice>().Any(HasEffect))G435Sender.Prepare();
             if (Mic.SelectedItem == null) Status.Text = "未偵測到實體麥克風。";
             else Status.Text = Direct
-                ? "已就緒。按「播放音效」即可混入選取的麥克風。"
+                ? "按「播放音效」即可混入選取的麥克風。"
                 : "本機錄音可獨立測試混音。若已安裝效果，請取消勾選本機錄音以啟用傳送。";
         }
         catch (Exception ex) { Status.Text = ex.Message; }
@@ -136,9 +165,13 @@ public partial class MainWindow : Window
             }
             if (bus == null) return;
             Meter.Value = Math.Max(bus.Peak, Meter.Value * .78);
-            PlayButton.Content = bus.Playing ? "停止音效" : "播放";
+            if (cooldown.Playing && !bus.Playing)
+            {
+                cooldown.Finish();
+                RefreshPlayback();
+            }
         };
-        Closed += (_, _) => { StopWatching(); Stop(); player.Close(); devices.Dispose(); };
+        Closed += (_, _) => { closing = true; StopWatching(); Stop(); player.Close(); devices.Dispose(); };
     }
 
     void Switch(object sender, RoutedEventArgs e)
@@ -146,19 +179,18 @@ public partial class MainWindow : Window
         if (bus != null || stream!=null) { Stop(); return; }
         if(Direct)
         {
-            if(loading || Mic.SelectedItem is not MMDevice selected || !HasEffect(selected))return;
+            if(loading || !cooldown.CanStart || Mic.SelectedItem is not MMDevice selected || !HasEffect(selected))return;
             try
             {
                 player.Close();
                 stream=new G435Sender(EndpointId(selected));
                 stream.StartContinuous(CurrentClip,(float)Gain.Value/100,(float)Voice.Value/100);
+                cooldown.Started();
                 Compat.IsEnabled=false;
                 Listen.IsEnabled=Wav.IsEnabled=false;
                 CheckInput.IsEnabled=Setup.IsEnabled=false;
-                PlayButton.IsEnabled=!loading;
-                Toggle.Content="停止音效";
+                RefreshPlayback();
                 Toggle.Background=Brushes.Firebrick;
-                State.Text="●  音效播放中";
                 Status.Text=$"正在傳送至「{selected.FriendlyName}」。";
                 timer.Start();
             }
@@ -180,7 +212,7 @@ public partial class MainWindow : Window
             bus.Level = (float)Gain.Value / 100;
             CheckInput.IsEnabled=Setup.IsEnabled=false;
             Listen.IsEnabled = Wav.IsEnabled = Mic.IsEnabled = false;
-            PlayButton.IsEnabled = !loading;
+            RefreshPlayback();
             Toggle.Background = Brushes.Firebrick;
             State.Foreground = Brushes.Teal;
             State.Text = "●  錄音中";
@@ -199,14 +231,14 @@ public partial class MainWindow : Window
         stream=null;
         bus?.Dispose();
         bus = null;
+        cooldown.Finish();
         Mic.IsEnabled = Wav.IsEnabled = true;
         Compat.IsEnabled=!loading;
         CheckInput.IsEnabled=Setup.IsEnabled=true;
-        PlayButton.IsEnabled = false;
-        PlayButton.Content = "播放";
-        Toggle.Content = Direct ? "播放音效" : "開始錄製混音";
+        if (!Direct) Toggle.Content = "開始錄製混音";
         Toggle.Background = new SolidColorBrush(Color.FromRgb(23, 97, 188));
-        State.Text = Direct ? "●  已就緒" : "●  已停止";
+        if (!Direct) State.Text = "●  已停止";
+        RefreshPlayback();
         State.Foreground = Brushes.SlateGray;
         Meter.Value = 0;
         Status.Text = Direct ? "音效已停止，麥克風仍可正常收音。" : "已停止混音。";
@@ -223,6 +255,13 @@ public partial class MainWindow : Window
             ScanDevices(this,new RoutedEventArgs());
             if(Mic.SelectedItem!=null)Status.Text=message;
         }
+    }
+
+    void EditCooldown(object sender, RoutedEventArgs e)
+    {
+        if (cooldown.Playing) return;
+        var dialog = new CooldownDialog(cooldown) { Owner = this };
+        if (dialog.ShowDialog() == true) RefreshPlayback();
     }
 
     void Settings(object sender, RoutedEventArgs e) =>
@@ -242,7 +281,7 @@ public partial class MainWindow : Window
         var button = (System.Windows.Controls.Button)sender;
         loading = true;
         button.IsEnabled = PlayButton.IsEnabled = Compat.IsEnabled = false;
-        bus?.Stop();
+        if (bus != null) { bus.Stop(); cooldown.Finish(); RefreshPlayback(); }
         if(stream!=null)Stop();
         if(Direct)Toggle.IsEnabled=false;
         try
@@ -260,17 +299,25 @@ public partial class MainWindow : Window
         {
             loading = false;
             button.IsEnabled = Compat.IsEnabled = true;
-            PlayButton.IsEnabled = bus != null || stream!=null;
-            if(Direct)Toggle.IsEnabled=Mic.SelectedItem is MMDevice m && HasEffect(m);
+            RefreshPlayback();
         }
     }
 
     void Play(object sender, RoutedEventArgs e)
     {
         if(stream!=null){Stop();return;}
-        if (bus == null) return;
-        if (bus.Playing) bus.Stop();
-        else bus.Play(CurrentClip);
+        if (bus == null || loading) return;
+        if (cooldown.Playing)
+        {
+            bus.Stop();
+            cooldown.Finish();
+        }
+        else if (cooldown.CanStart)
+        {
+            bus.Play(CurrentClip);
+            cooldown.Started();
+        }
+        RefreshPlayback();
     }
 
     void Recorder(object sender, RoutedEventArgs e)

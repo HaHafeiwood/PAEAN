@@ -38,7 +38,16 @@ if($SingleFile){
         $p=Start-Process "$out\PAEAN.exe" -ArgumentList $flag -WindowStyle Hidden -Wait -PassThru
         if ($p.ExitCode) {throw "$flag failed: $($p.ExitCode)"}
     }
-    Get-Item "$out\PAEAN.exe"|Format-List FullName,Length
+    if (!$SideBySide -and !$SignedPackages) {
+        $entry = Join-Path $root 'PAEAN.exe'
+        if (Get-Process -Name PAEAN -ErrorAction SilentlyContinue | Where-Object Path -eq $entry) {
+            throw "請關閉根目錄的 PAEAN.exe 後重新發佈。新版已建置於 $out\PAEAN.exe"
+        }
+        Copy-Item -LiteralPath "$out\PAEAN.exe" -Destination $entry -Force
+        Get-Item -LiteralPath $entry | Format-List FullName,Length
+    } else {
+        Get-Item "$out\PAEAN.exe"|Format-List FullName,Length
+    }
     return
 }
 & "$sdk\dotnet.exe" publish "$root\PAEAN.csproj" -c Release --no-self-contained -p:AppHostRelativeDotNet=runtime -p:AppHostDotNetSearch=AppRelative -o $out @options

@@ -8,6 +8,7 @@ static class Tests
 {
     public static void Run()
     {
+        CheckCooldown();
         var stepped=new float[96000*8];
         for(int i=0;i<stepped.Length/2;i++)
             stepped[2*i]=stepped[2*i+1]=(i<192000?.09f:.69f)*MathF.Sin(2*MathF.PI*440*(i%48000)/48000);
@@ -66,6 +67,52 @@ static class Tests
             }
             var saved = AudioBus.Decode(path);
             Check(saved.Length == 9600 && saved.All(x => Math.Abs(x - .5f) < .001f), "recorded mix");
+        }
+        finally { File.Delete(path); }
+    }
+
+    static void CheckCooldown()
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        try
+        {
+            const string twoMinutes = "8|)(-|~~//&)%&&*(+7%6|9)/";
+            const string off = "69~-6%|-|^*)/|%9*&/~+";
+            const string reset = "-/^/^~~|)-^)6~*%%~)9&6+*9";
+            PlaybackCooldown Open() => new(path, () => now);
+            var cooldown = Open();
+            cooldown.Finish();
+            Check(cooldown.CanStart && !File.Exists(path), "idle stop");
+            cooldown.Started();
+            now += TimeSpan.FromMinutes(2);
+            Check(!cooldown.CanStart && cooldown.Remaining == 0, "no cooldown during playback");
+            cooldown.Finish();
+            Check(!cooldown.CanStart && cooldown.Remaining == 480, "eight minutes from stop");
+            now += TimeSpan.FromSeconds(479.999);
+            cooldown.Finish();
+            var reopened = Open();
+            Check(reopened.Remaining == 1 && !reopened.CanStart, "restore without extending");
+            now += TimeSpan.FromMilliseconds(1);
+            Check(reopened.CanStart && cooldown.CanStart, "unlock at exactly eight minutes");
+            File.WriteAllText(path, now.AddSeconds(460).UtcTicks.ToString());
+            var active = Open();
+            Check(active.Remaining == 460, "legacy deadline");
+            Check(active.ChangeDuration("") != null && active.ChangeDuration("PAEAN.time=120") != null
+                && Open().Remaining == 460, "reject empty and wrong keys");
+            Check(active.ChangeDuration(twoMinutes) == null && active.Remaining == 100, "credit elapsed time");
+            var saved = Open();
+            Check(saved.DurationSeconds == 120 && saved.Remaining == 100, "persist protected duration");
+            Check(saved.ChangeDuration("67") != null && saved.DurationSeconds == 120, "reset requires key");
+            Check(saved.ChangeDuration(off) == null && Open().CanStart, "disable active cooldown");
+            Check(saved.ChangeDuration("/-+&^6+&*9)/6~/&9&&&/^&8/|7~)") != null && saved.ChangeDuration("&~&67)69&&)*%8//7^%+&%(-") != null, "range");
+            Check(saved.ChangeDuration(reset) == null && saved.CanStart, "reset while idle");
+            saved.Started();
+            Check(saved.ChangeDuration(off) != null, "no changes during playback");
+            saved.Finish();
+            Check(Open().Remaining == 480, "new playback uses restored default");
+            File.WriteAllText(path, "invalid");
+            Check(Open().DurationSeconds == 480, "corrupt settings fall back to default");
         }
         finally { File.Delete(path); }
     }

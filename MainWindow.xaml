@@ -17,7 +17,11 @@
  </Window.Resources>
  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
  <StackPanel Margin="26,20">
-  <DockPanel Margin="0,0,0,16"><TextBlock Text="PAEAN   /   混音測試" FontSize="23" FontWeight="Bold"/><TextBlock Name="State" Text="●  已停止" VerticalAlignment="Center" HorizontalAlignment="Right"/></DockPanel>
+  <DockPanel Margin="0,0,0,16">
+   <Button Name="CooldownButton" DockPanel.Dock="Right" Content="換彈" Click="EditCooldown" ToolTip="使用密鑰調整換彈時間"/>
+   <TextBlock Text="PAEAN" FontSize="23" FontWeight="Bold" VerticalAlignment="Center"/>
+   <TextBlock Name="State" Text="●  已停止" VerticalAlignment="Center" Margin="18,0"/>
+  </DockPanel>
   <Border Background="White" CornerRadius="12" Padding="20,16">
    <StackPanel>
     <DockPanel><TextBlock Text="麥克風" FontSize="16" FontWeight="Bold"/><TextBlock HorizontalAlignment="Right" Text="{Binding ElementName=Voice,Path=Value,StringFormat={}{0:0}%}"/></DockPanel>
